@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: n8n
+  labels:
+    app: n8n
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: n8n
+  template:
+    metadata:
+      labels:
+        app: n8n
+    spec:
+      containers:
+      - name: n8n
+        image: docker.n8n.io/n8nio/n8n:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 5678
+          name: http
+          protocol: TCP
+
+        # Environment variables from ConfigMap
+        envFrom:
+        - configMapRef:
+            name: n8n-config
+
+        # Environment variables from Secret
+        env:
+        - name: N8N_ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: n8n-secrets
+              key: N8N_ENCRYPTION_KEY
+
+        # Optional: Uncomment for basic authentication
+        # - name: N8N_BASIC_AUTH_ACTIVE
+        #   value: "true"
+        # - name: N8N_BASIC_AUTH_USER
+        #   valueFrom:
+        #     secretKeyRef:
+        #       name: n8n-secrets
+        #       key: N8N_BASIC_AUTH_USER
+        # - name: N8N_BASIC_AUTH_PASSWORD
+        #   valueFrom:
+        #     secretKeyRef:
+        #       name: n8n-secrets
+        #       key: N8N_BASIC_AUTH_PASSWORD
+
+        # Volume mounts
+        volumeMounts:
+        - name: n8n-data
+          mountPath: /home/node/.n8n
+
+        # Resource limits (adjust based on your needs)
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+
+        # Liveness probe - checks if container is alive
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 5678
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+
+        # Readiness probe - checks if container is ready to serve traffic
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 5678
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+      # Volumes
+      volumes:
+      - name: n8n-data
+        persistentVolumeClaim:
+          claimName: n8n-data-pvc
+
+      # Security context (optional, but recommended)
+      securityContext:
+        fsGroup: 1000
+        runAsUser: 1000
+        runAsNonRoot: true

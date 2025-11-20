@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: n8n-config
+  labels:
+    app: n8n
+data:
+  # Core Configuration
+  N8N_PORT: "5678"
+  N8N_PROTOCOL: "http"
+  N8N_HOST: "localhost"
+  WEBHOOK_URL: "http://localhost:5678/"
+  N8N_EDITOR_BASE_URL: "http://localhost:5678"
+
+  # Database Configuration
+  DB_TYPE: "sqlite"
+  DB_SQLITE_DATABASE: "/home/node/.n8n/database.sqlite"
+
+  # Data Storage
+  N8N_USER_FOLDER: "/home/node/.n8n"
+  N8N_BINARY_DATA_MODE: "filesystem"
+  N8N_BINARY_DATA_TTL: "24"
+
+  # Timezone Configuration
+  GENERIC_TIMEZONE: "America/New_York"
+  TZ: "America/New_York"
+
+  # Execution Configuration
+  EXECUTIONS_MODE: "regular"
+  EXECUTIONS_DATA_SAVE_ON_ERROR: "all"
+  EXECUTIONS_DATA_SAVE_ON_SUCCESS: "all"
+  EXECUTIONS_DATA_PRUNE: "true"
+  EXECUTIONS_DATA_MAX_AGE: "168"
+
+---
+# ============================================================================
+# Secret Management for n8n
+# ============================================================================
+#
+# RECOMMENDED APPROACH (Production):
+# Create secrets via kubectl command line to keep them out of Git:
+#
+# 1. Generate and create encryption key secret:
+#    kubectl create secret generic n8n-secrets \
+#      --from-literal=N8N_ENCRYPTION_KEY=$(openssl rand -base64 32)
+#
+# 2. If using the same encryption key from .env file (for portability):
+#    kubectl create secret generic n8n-secrets \
+#      --from-literal=N8N_ENCRYPTION_KEY="your-key-from-env-file"
+#
+# 3. With additional secrets:
+#    kubectl create secret generic n8n-secrets \
+#      --from-literal=N8N_ENCRYPTION_KEY="your-key" \
+#      --from-literal=N8N_BASIC_AUTH_PASSWORD="your-password" \
+#      --from-literal=DB_POSTGRESDB_PASSWORD="your-db-password"
+#
+# 4. Verify secret was created:
+#    kubectl get secrets n8n-secrets
+#    kubectl describe secret n8n-secrets
+#
+# ============================================================================
+#
+# ALTERNATIVE APPROACH (Development/Testing):
+# Uncomment the Secret below for local development, but NEVER commit real secrets to Git!
+#
+# apiVersion: v1
+# kind: Secret
+# metadata:
+#   name: n8n-secrets
+#   labels:
+#     app: n8n
+# type: Opaque
+# stringData:
+#   # CRITICAL: Replace with your actual encryption key
+#   # This must match the key used in other environments (Docker, OrbStack, etc.)
+#   N8N_ENCRYPTION_KEY: "CHANGE_THIS_TO_YOUR_ACTUAL_ENCRYPTION_KEY"
+#
+#   # Optional: Uncomment for basic authentication
+#   # N8N_BASIC_AUTH_USER: "admin"
+#   # N8N_BASIC_AUTH_PASSWORD: "change_this_password"
+#
+#   # Optional: Uncomment for PostgreSQL
+#   # DB_POSTGRESDB_PASSWORD: "your_postgres_password"
+
+---
+# Helper script to create secrets from your .env file:
+# You can extract values from .env and create k8s secrets with this command:
+#
+# export N8N_ENCRYPTION_KEY=$(grep N8N_ENCRYPTION_KEY .env | cut -d '=' -f2)
+# kubectl create secret generic n8n-secrets --from-literal=N8N_ENCRYPTION_KEY="$N8N_ENCRYPTION_KEY"
+#

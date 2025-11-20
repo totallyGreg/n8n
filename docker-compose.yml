@@ -1,0 +1,156 @@
+version: '3.8'
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      # Load all environment variables from .env file
+      # See .env.example for all available options
+      - N8N_PORT=${N8N_PORT:-5678}
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:5678/}
+      - N8N_EDITOR_BASE_URL=${N8N_EDITOR_BASE_URL:-http://localhost:5678}
+
+      # Database configuration
+      - DB_TYPE=${DB_TYPE:-sqlite}
+      - DB_SQLITE_DATABASE=${DB_SQLITE_DATABASE:-/home/node/.n8n/database.sqlite}
+      # Uncomment below when using PostgreSQL (and comment out SQLite settings above)
+      # - DB_TYPE=postgresdb
+      # - DB_POSTGRESDB_DATABASE=${DB_POSTGRESDB_DATABASE:-n8n}
+      # - DB_POSTGRESDB_HOST=postgres
+      # - DB_POSTGRESDB_PORT=5432
+      # - DB_POSTGRESDB_USER=${DB_POSTGRESDB_USER:-n8n}
+      # - DB_POSTGRESDB_PASSWORD=${DB_POSTGRESDB_PASSWORD:-n8n}
+
+      # Critical: Encryption key
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+
+      # Data folder
+      - N8N_USER_FOLDER=${N8N_USER_FOLDER:-/home/node/.n8n}
+
+      # Binary data
+      - N8N_BINARY_DATA_MODE=${N8N_BINARY_DATA_MODE:-filesystem}
+      - N8N_BINARY_DATA_TTL=${N8N_BINARY_DATA_TTL:-24}
+
+      # Timezone
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-America/New_York}
+      - TZ=${TZ:-America/New_York}
+
+      # Execution configuration
+      - EXECUTIONS_MODE=${EXECUTIONS_MODE:-regular}
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=${EXECUTIONS_DATA_SAVE_ON_ERROR:-all}
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=${EXECUTIONS_DATA_SAVE_ON_SUCCESS:-all}
+      - EXECUTIONS_DATA_PRUNE=${EXECUTIONS_DATA_PRUNE:-true}
+      - EXECUTIONS_DATA_MAX_AGE=${EXECUTIONS_DATA_MAX_AGE:-168}
+
+      # Corporate CA certificate for SSL/TLS verification
+      - NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/corporate-ca.crt
+    volumes:
+      # Mount local data directory to n8n data folder
+      # All workflows, credentials, and execution history stored here
+      - ./data:/home/node/.n8n
+      # Shared directory for easy file access between host and workflows
+      - ./shared:/data/shared
+      # Corporate CA certificate for SSL/TLS verification
+      - ./PANWEnterpriseCA2-G2-bundle.pem:/usr/local/share/ca-certificates/corporate-ca.crt:ro
+    networks:
+      - n8n-network
+    # Health check to monitor n8n availability
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    # Uncomment depends_on when using PostgreSQL
+    # depends_on:
+    #   postgres:
+    #     condition: service_healthy
+
+  # Uncomment below to add PostgreSQL for production use
+  # postgres:
+  #   image: postgres:15-alpine
+  #   container_name: n8n-postgres
+  #   restart: unless-stopped
+  #   environment:
+  #     - POSTGRES_DB=${DB_POSTGRESDB_DATABASE:-n8n}
+  #     - POSTGRES_USER=${DB_POSTGRESDB_USER:-n8n}
+  #     - POSTGRES_PASSWORD=${DB_POSTGRESDB_PASSWORD:-n8n}
+  #   volumes:
+  #     - postgres-data:/var/lib/postgresql/data
+  #   networks:
+  #     - n8n-network
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U ${DB_POSTGRESDB_USER:-n8n}"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+
+  # Uncomment below to add Redis for queue mode
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: n8n-redis
+  #   restart: unless-stopped
+  #   networks:
+  #     - n8n-network
+  #   healthcheck:
+  #     test: ["CMD", "redis-cli", "ping"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+
+  # Uncomment below to add Ollama for local AI/LLM
+  # See: https://github.com/n8n-io/self-hosted-ai-starter-kit
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: n8n-ollama
+  #   restart: unless-stopped
+  #   ports:
+  #     - "11434:11434"
+  #   volumes:
+  #     - ollama-data:/root/.ollama
+  #   networks:
+  #     - n8n-network
+  #   # Uncomment for GPU support on Linux with NVIDIA
+  #   # deploy:
+  #   #   resources:
+  #   #     reservations:
+  #   #       devices:
+  #   #         - driver: nvidia
+  #   #           count: all
+  #   #           capabilities: [gpu]
+
+  # Uncomment below to add Qdrant vector database for AI embeddings
+  # qdrant:
+  #   image: qdrant/qdrant:latest
+  #   container_name: n8n-qdrant
+  #   restart: unless-stopped
+  #   ports:
+  #     - "6333:6333"
+  #     - "6334:6334"
+  #   volumes:
+  #     - qdrant-data:/qdrant/storage
+  #   networks:
+  #     - n8n-network
+  #   environment:
+  #     - QDRANT__SERVICE__GRPC_PORT=6334
+
+networks:
+  n8n-network:
+    driver: bridge
+
+volumes:
+  # Uncomment if using PostgreSQL
+  # postgres-data:
+  #   driver: local
+  # Uncomment if using Ollama
+  # ollama-data:
+  #   driver: local
+  # Uncomment if using Qdrant
+  # qdrant-data:
+  #   driver: local

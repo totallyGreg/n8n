@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: n8n-data-pvc
+  labels:
+    app: n8n
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      # Size of the persistent volume
+      # Adjust based on expected workflow data size
+      storage: 5Gi
+  # Uncomment and modify if using a specific storage class
+  # storageClassName: standard
+
+---
+# Optional: PersistentVolume with hostPath for local development
+# This allows sharing the ./data directory with Kubernetes
+# Remove this section for production or cloud environments
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: n8n-data-pv
+  labels:
+    app: n8n
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  # hostPath allows mounting a directory from the host (macOS)
+  # This enables sharing data between Docker and Kubernetes
+  hostPath:
+    path: /Users/gregwilliams/Documents/PAN_Projects/n8n/data
+    type: DirectoryOrCreate
+  # This selector ensures the PVC binds to this PV
+  claimRef:
+    name: n8n-data-pvc
+    namespace: default
