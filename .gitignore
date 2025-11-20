@@ -7,6 +7,14 @@
 .env
 
 # ============================================================================
+# Certificates
+# ============================================================================
+# Certificate files (keep directory structure only)
+certs/*.pem
+certs/*.crt
+certs/*.key
+
+# ============================================================================
 # n8n Data Directory
 # ============================================================================
 # Contains database with workflows, credentials, and execution history
